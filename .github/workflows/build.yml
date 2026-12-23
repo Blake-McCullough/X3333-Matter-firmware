@@ -10,10 +10,11 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
-      SDK_ROOT: ${{ runner.temp }}/x3333-sdk
       IDF_VERSION: v5.4.1
       MATTER_REVISION: abdb759d7aae8a445e3edc5769a10f5cb23feffc
     steps:
+      - name: Set SDK directory
+        run: echo "SDK_ROOT=$RUNNER_TEMP/x3333-sdk" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - name: Host RGB tests
         run: |
