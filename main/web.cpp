@@ -116,7 +116,7 @@ static esp_err_t login(httpd_req_t *r){
     failures=0; Session *slot=&sessions[0]; for(auto &x:sessions) if(x.used<slot->used) slot=&x;
     uint8_t rnd[16]; esp_fill_random(rnd,sizeof rnd); for(int i=0;i<16;i++) snprintf(slot->token+2*i,3,"%02x",rnd[i]);
     slot->used=now; log_event(Ev::Login);
-    char b[64]; snprintf(b,sizeof b,"{\"token\":\"%s\"}",slot->token); return reply(r,"200 OK",b);
+    char b[64]; snprintf(b,sizeof b,"{\"token\":\"%.32s\"}",slot->token); return reply(r,"200 OK",b);
 }
 static esp_err_t set_password(httpd_req_t *r){ // first-time setup, or a change while signed in
     Secret s; char pw[80]; const bool have=load_secret(s);

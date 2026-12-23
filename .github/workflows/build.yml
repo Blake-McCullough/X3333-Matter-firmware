@@ -48,7 +48,7 @@ jobs:
           source "$SDK_ROOT/esp-idf/export.sh"
           source "$SDK_ROOT/esp-matter/export.sh"
           idf.py set-target esp32
-          idf.py build
+          idf.py build || { ninja -C build -k 0; exit 1; }
           idf.py size
           esptool.py --chip esp32 image_info build/x3333-matter.bin
           python3 scripts/check_ota.py build/x3333-matter.bin
