@@ -1,6 +1,6 @@
 # X3333 / GL-C-211WL experimental Matter firmware
 
-Experimental application-only firmware for the original ESP32 (4 MB), analog RGB 12 V LEDs.
+Experimental application-only firmware for the original ESP32 (4 MB), analog RGB and two independent single-color 12–24 V LED loads.
 Not a certified Matter product or a tested replacement for the controller's original firmware.
 
 ## Start the GitHub build from CachyOS
@@ -19,16 +19,17 @@ gh repo create x3333-matter --private --source=. --remote=origin --push
 
 Choose github.com, HTTPS, web browser login. If prompted about adding Git credentials, allow GitHub CLI to authenticate Git. If Git has no author identity, configure it using your usual name and GitHub email address. The repo is private. Choose another name if it already exists. GitHub-hosted Actions use your account's available Actions allowance; check your billing settings before starting a build if your included allowance is exhausted.
 
-The main branch push starts the workflow. Open the repository's **Actions** tab, select **Build experimental X3333 OTA firmware**, select its latest run. If no run starts, use **Run workflow**. After a green run, download the **x3333-matter-EXPERIMENTAL** artifact. It contains the app-only `x3333-matter.bin`, checksum and safety notes. A red run means there is no approved build artifact; share the failed step/log for troubleshooting.
+The main branch push starts the workflow. Open the repository's **Actions** tab, select **Build experimental X3333 OTA firmware**, select its latest run. If no run starts, use **Run workflow**. After a green run, download the **x3333-matter-EXPERIMENTAL** artifact. It contains `x3333-matter.bin` (raw application for WLED), `x3333-matter.ota` (Matter OTA provider image), checksums and safety notes. A red run means there is no approved build artifact; share the failed step/log for troubleshooting.
 
 ## Hardware and constraints
 
-- Classic ESP32; GPIO19 red, GPIO18 green, GPIO17 blue; common-anode analog RGB strip through the board's existing MOSFETs.
+- Classic ESP32; RGB endpoint 1: GPIO19 red, GPIO18 green, GPIO17 blue. Endpoint 2: GPIO16 (C), endpoint 3: GPIO4 (W). All use the board's existing low-side PWM MOSFETs and share V+.
+- Connect each single-color strip's positive to V+ and negative to its own C or W terminal. Match all strip voltages to the controller supply; observe the board's per-channel, total and input connector ratings.
 - Standard WLED 4MB/1MB-FS layout assumed: two 0x180000-byte application slots. This is not a confirmed partition dump of the Gledopto board. NVS is shared with WLED and may have insufficient space.
-- Uses Espressif Matter SDK release/v1.4 pinned to a commit, IDF v5.4.1. Supports a Matter extended-color light using PWM output; RGB white/color-temperature is approximated by RGB mixing, not independent white LEDs.
+- Uses Espressif Matter SDK release/v1.4 pinned to a commit, IDF v5.4.1. Supports one Matter extended-color light and two independently dimmable lights; RGB white/color-temperature is approximated by RGB mixing, not independent white LEDs.
 - The project uses **test** Matter attestation and standard example commissioning data (setup passcode 20202021, discriminator 3840). Not a production credential set; Apple Home may reject test credentials. Do not deploy where untrusted users can attempt commissioning. Pairing behavior and generated setup codes need hardware verification.
 - Attempts to return to prior WLED app after 15 minutes if uncommissioned, only if it identifies WLED in the other application slot and starts the Matter event loop successfully. A boot failure, erased storage, shared NVS changes, different bootloader behavior, or unrecognized WLED app description can defeat fallback. GPIO mapping and PWM polarity should be confirmed in WLED first.
-- No built-in WLED-style web update page once Matter is installed. Future Matter OTA is not tested. USB-UART recovery with IO0 and EN is strongly recommended before any experimental flash.
+- No built-in WLED-style web update page once Matter is installed. Matter OTA is enabled but hardware OTA has not been tested. USB-UART recovery with IO0 and EN is strongly recommended before any experimental flash.
 
 ## Do not flash until recovery is verified
 
@@ -43,4 +44,11 @@ Host-side RGB conversion and PWM mapping tests can be run with:
 g++ -std=c++17 -Wall -Wextra tests/color_test.cpp -o /tmp/color_test
 /tmp/color_test
 ```
-The full firmware has not yet compiled in the original development environment; first CI build may uncover SDK integration or size issues. Do not treat this source package as a finished binary.
+Version 0.1.0 compiled and the owner reported successful WLED OTA and Apple Home commissioning. Version 0.2.0 adds C and W endpoints without intentionally changing the original RGB endpoint or Matter identity. Native Matter OTA and the new endpoints require hardware verification.
+
+## Upgrading an already commissioned Matter controller
+
+Use the `x3333-matter.ota` artifact from a successful v0.2.0 build with a compatible Matter OTA provider on a commissioned fabric. It has the same test VID/PID (0xFFF1/0x8000) and increments the software version number from 1 to 2. Do not send the raw application binary to a Matter OTA provider.
+
+Keep your existing Apple Home pairing when adding a second commissioning fabric. After the update, Apple Home may need to rediscover the additional endpoints; avoid factory resetting unless necessary and recovery is available. The second OTA app slot (previously WLED) may be overwritten by the new firmware. Do not count on WLED fallback.
+

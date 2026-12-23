@@ -52,6 +52,12 @@ jobs:
           idf.py size
           esptool.py --chip esp32 image_info build/x3333-matter.bin
           python3 scripts/check_ota.py build/x3333-matter.bin
+          OTA_TOOL="$SDK_ROOT/esp-matter/connectedhomeip/connectedhomeip/src/app/ota_image_tool.py"
+          python3 "$OTA_TOOL" show build/x3333-matter-ota.bin
+          python3 "$OTA_TOOL" extract build/x3333-matter-ota.bin /tmp/ota-payload.bin
+          cmp build/x3333-matter.bin /tmp/ota-payload.bin
+          cp build/x3333-matter-ota.bin dist/x3333-matter.ota
+          (cd dist && sha256sum x3333-matter.ota >> SHA256SUMS.txt)
       - name: Upload experimental application-only artifact
         uses: actions/upload-artifact@v4
         with:

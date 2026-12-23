@@ -23,8 +23,8 @@ digest = hashlib.sha256(data).hexdigest()
 (out / "READ-BEFORE-FLASHING.txt").write_text(
     "EXPERIMENTAL: compile and image checks are not hardware compatibility tests.\n"
     f"Image size: {len(data)} bytes; assumed slot: {limit} bytes.\n"
-    "Confirm actual WLED partition layout and have a tested UART recovery method before flashing.\n"
-    "Uses Matter example attestation credentials; Apple Home commissioning is not verified.\n"
-    "No automatic rollback guarantee. Only use the application binary, not a merged image.\n"
+    "Confirm actual WLED partition layout and have a tested UART recovery method before flashing. Matter OTA will overwrite the other app slot.\n"
+    "Uses Matter example attestation credentials; v0.1 paired in Apple Home in user testing.\n"
+    "No automatic rollback guarantee. For WLED use only x3333-matter.bin; for Matter OTA use x3333-matter.ota.\n"
 )
 print(f"Application passed basic format and assumed size checks: {len(data)}/{limit} bytes")

@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 namespace x3333 {
@@ -42,5 +43,13 @@ inline uint32_t duty(float channel,uint8_t level,bool on) {
     float l=clamp(level/254.f);
     // Perceptual dimming with 13-bit PWM to retain very low light levels.
     return static_cast<uint32_t>(std::lround(clamp(channel)*l*l*8191.f));
+}
+struct LightState { bool on=false; uint8_t level=64; };
+inline std::array<uint32_t,5> output_duties(RGB rgb,const LightState (&lights)[3]) {
+    return {duty(rgb.r,lights[0].level,lights[0].on),
+            duty(rgb.g,lights[0].level,lights[0].on),
+            duty(rgb.b,lights[0].level,lights[0].on),
+            duty(1.f,lights[1].level,lights[1].on),
+            duty(1.f,lights[2].level,lights[2].on)};
 }
 }
