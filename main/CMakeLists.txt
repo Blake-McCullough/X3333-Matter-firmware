@@ -1,3 +1,10 @@
-idf_component_register(SRCS "main.cpp" INCLUDE_DIRS "." PRIV_REQUIRES esp_matter esp_driver_ledc nvs_flash app_update esp_timer)
+set(page_gz ${CMAKE_CURRENT_BINARY_DIR}/index.html.gz)
+if(NOT CMAKE_BUILD_EARLY_EXPANSION)
+    set(page ${CMAKE_CURRENT_LIST_DIR}/../web/index.html)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${page})
+    execute_process(COMMAND python3 ${CMAKE_CURRENT_LIST_DIR}/../scripts/gzip_page.py ${page} ${page_gz} COMMAND_ERROR_IS_FATAL ANY)
+endif()
+idf_component_register(SRCS "main.cpp" "net.cpp" "web.cpp" INCLUDE_DIRS "." EMBED_FILES ${page_gz}
+    PRIV_REQUIRES esp_matter esp_driver_ledc nvs_flash app_update esp_app_format esp_timer esp_http_server esp_wifi esp_netif esp_event esp_partition bt mbedtls)
 set_property(TARGET ${COMPONENT_LIB} PROPERTY CXX_STANDARD 17)
 target_compile_options(${COMPONENT_LIB} PRIVATE -DCHIP_HAVE_CONFIG_H)

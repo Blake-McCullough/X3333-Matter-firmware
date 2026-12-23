@@ -2,7 +2,7 @@ name: Build experimental X3333 OTA firmware
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, v0.2.2]
 permissions:
   contents: read
 jobs:
@@ -16,10 +16,10 @@ jobs:
       - name: Set SDK directory
         run: echo "SDK_ROOT=$RUNNER_TEMP/x3333-sdk" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
-      - name: Host RGB tests
+      - name: Host tests
         run: |
-          g++ -std=c++17 -O2 -Wall -Wextra tests/color_test.cpp -o /tmp/color_test
-          /tmp/color_test
+          g++ -std=c++17 -O2 -Wall -Wextra -fsanitize=address,undefined tests/host_test.cpp -o /tmp/host_test
+          /tmp/host_test
       - name: Install build dependencies
         run: |
           sudo apt-get update

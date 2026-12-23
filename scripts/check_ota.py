@@ -24,7 +24,7 @@ digest = hashlib.sha256(data).hexdigest()
     "EXPERIMENTAL: compile and image checks are not hardware compatibility tests.\n"
     f"Image size: {len(data)} bytes; assumed slot: {limit} bytes.\n"
     "Confirm actual WLED partition layout and have a tested UART recovery method before flashing. Matter OTA will overwrite the other app slot.\n"
-    "Uses Matter example attestation credentials; v0.1 paired in Apple Home in user testing.\n"
+    "Uses Matter example attestation credentials; v0.1 paired in Apple Home and v0.2.1 installed over Matter OTA in user testing.\n"
     "No automatic rollback guarantee. For WLED use only x3333-matter.bin; for Matter OTA use x3333-matter.ota.\n"
 )
-print(f"Application passed basic format and assumed size checks: {len(data)}/{limit} bytes")
+print(f"Application passed basic format and assumed size checks: {len(data)}/{limit} bytes, {limit - len(data)} free ({100 * (limit - len(data)) / limit:.1f}%)")
