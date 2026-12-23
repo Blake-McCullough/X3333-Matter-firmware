@@ -1,0 +1,68 @@
+name: Build CozyLife ESP32-C3 firmware
+on:
+  workflow_dispatch:
+  push:
+    branches: [cozylife-c3]
+    paths: ['cozylife-c3/**', '.github/workflows/build-cozylife-c3.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      IDF_VERSION: v5.4.1
+      MATTER_REVISION: abdb759d7aae8a445e3edc5769a10f5cb23feffc
+    steps:
+      - name: Set SDK directory
+        run: echo "SDK_ROOT=$RUNNER_TEMP/cozylife-sdk" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+      - name: Host dimmer tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra cozylife-c3/test.cpp -o /tmp/dimmer_test
+          /tmp/dimmer_test
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget curl flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0 pkg-config libglib2.0-dev libdbus-1-dev libavahi-client-dev libreadline-dev unzip
+      - name: Install pinned ESP-IDF and ESP-Matter
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$SDK_ROOT"
+          git clone --depth 1 --branch "$IDF_VERSION" --recursive --shallow-submodules https://github.com/espressif/esp-idf.git "$SDK_ROOT/esp-idf"
+          "$SDK_ROOT/esp-idf/install.sh" esp32c3
+          source "$SDK_ROOT/esp-idf/export.sh"
+          git init "$SDK_ROOT/esp-matter"
+          git -C "$SDK_ROOT/esp-matter" remote add origin https://github.com/espressif/esp-matter.git
+          git -C "$SDK_ROOT/esp-matter" fetch --depth 1 origin "$MATTER_REVISION"
+          git -C "$SDK_ROOT/esp-matter" checkout --detach FETCH_HEAD
+          git -C "$SDK_ROOT/esp-matter" submodule update --init --depth 1
+          cd "$SDK_ROOT/esp-matter/connectedhomeip/connectedhomeip"
+          python3 scripts/checkout_submodules.py --platform esp32 linux --shallow
+          cd "$SDK_ROOT/esp-matter"
+          ./install.sh --no-host-tool
+      - name: Build application
+        shell: bash
+        working-directory: cozylife-c3
+        run: |
+          set -e
+          source "$SDK_ROOT/esp-idf/export.sh"
+          source "$SDK_ROOT/esp-matter/export.sh"
+          idf.py set-target esp32c3
+          idf.py build
+          idf.py size
+          mkdir -p dist
+          (cd build && esptool.py --chip esp32c3 merge_bin -o ../dist/cozylife-c3-full.bin @flash_args)
+          esptool.py --chip esp32c3 image_info build/cozylife-c3-matter.bin
+          OTA_TOOL="$SDK_ROOT/esp-matter/connectedhomeip/connectedhomeip/src/app/ota_image_tool.py"
+          python3 "$OTA_TOOL" show build/cozylife-c3-matter-ota.bin
+          cp build/cozylife-c3-matter-ota.bin dist/cozylife-c3.ota
+          cp build/flash_args sdkconfig dist/
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cozylife-c3-firmware
+          path: cozylife-c3/dist/
+          if-no-files-found: error
