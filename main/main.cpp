@@ -120,7 +120,7 @@ extern "C" void app_main(){
     if(!node) abort();
     endpoint::extended_color_light::config_t config;
     config.on_off.on_off=false;
-    config.on_off.lighting.start_up_on_off=0; // default OFF after a power failure; configurable via Matter
+    config.on_off.lighting.start_up_on_off=uint8_t{0}; // default OFF after a power failure; configurable via Matter
     config.level_control.current_level=64;
     config.level_control.on_level=64;
     config.level_control.lighting.start_up_current_level=64;
