@@ -1,0 +1,59 @@
+name: Build experimental X3333 OTA firmware
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    env:
+      SDK_ROOT: ${{ runner.temp }}/x3333-sdk
+      IDF_VERSION: v5.4.1
+      MATTER_REVISION: abdb759d7aae8a445e3edc5769a10f5cb23feffc
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host RGB tests
+        run: |
+          g++ -std=c++17 -O2 -Wall -Wextra tests/color_test.cpp -o /tmp/color_test
+          /tmp/color_test
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget curl flex bison gperf python3 python3-pip python3-venv cmake ninja-build ccache libffi-dev libssl-dev dfu-util libusb-1.0-0 pkg-config libglib2.0-dev libdbus-1-dev libavahi-client-dev libreadline-dev unzip
+      - name: Install pinned ESP-IDF and ESP-Matter
+        shell: bash
+        run: |
+          set -e
+          mkdir -p "$SDK_ROOT"
+          git clone --depth 1 --branch "$IDF_VERSION" --recursive --shallow-submodules https://github.com/espressif/esp-idf.git "$SDK_ROOT/esp-idf"
+          "$SDK_ROOT/esp-idf/install.sh" esp32
+          source "$SDK_ROOT/esp-idf/export.sh"
+          git init "$SDK_ROOT/esp-matter"
+          git -C "$SDK_ROOT/esp-matter" remote add origin https://github.com/espressif/esp-matter.git
+          git -C "$SDK_ROOT/esp-matter" fetch --depth 1 origin "$MATTER_REVISION"
+          git -C "$SDK_ROOT/esp-matter" checkout --detach FETCH_HEAD
+          git -C "$SDK_ROOT/esp-matter" submodule update --init --depth 1
+          cd "$SDK_ROOT/esp-matter/connectedhomeip/connectedhomeip"
+          python3 scripts/checkout_submodules.py --platform esp32 linux --shallow
+          cd "$SDK_ROOT/esp-matter"
+          ./install.sh --no-host-tool
+      - name: Build application for original WLED partition scheme
+        shell: bash
+        run: |
+          set -e
+          source "$SDK_ROOT/esp-idf/export.sh"
+          source "$SDK_ROOT/esp-matter/export.sh"
+          idf.py set-target esp32
+          idf.py build
+          idf.py size
+          esptool.py --chip esp32 image_info build/x3333-matter.bin
+          python3 scripts/check_ota.py build/x3333-matter.bin
+      - name: Upload experimental application-only artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: x3333-matter-EXPERIMENTAL
+          path: dist/
+          if-no-files-found: error
