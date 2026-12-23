@@ -78,6 +78,20 @@ static void load_attribute(uint16_t ep,uint32_t cluster,uint32_t id){
     auto *a=attribute::get(ep,cluster,id);
     if(a){esp_matter_attr_val_t v=esp_matter_invalid(nullptr); if(attribute::get_val(a,&v)==ESP_OK) update(attribute::PRE_UPDATE,ep,cluster,id,&v,nullptr);}
 }
+// ESP-Matter saves startup attributes to NVS when first created, and saved values win over the
+// config defaults. Controllers upgraded from v0.1/v0.2.0 therefore still hold "start OFF at 25%",
+// so replace the saved values with null ("keep previous") before the Matter server starts.
+static void restore_previous_state_on_boot(uint16_t ep){
+    auto force=[ep](uint32_t cluster,uint32_t id,esp_matter_attr_val_t v){
+        if(auto *a=attribute::get(ep,cluster,id)){
+            if(attribute::set_val(a,&v)!=ESP_OK) ESP_LOGE(TAG,"Could not set startup attribute");
+        }
+    };
+    force(OnOff::Id,OnOff::Attributes::StartUpOnOff::Id,esp_matter_nullable_enum8(nullable<uint8_t>()));
+    force(LevelControl::Id,LevelControl::Attributes::StartUpCurrentLevel::Id,esp_matter_nullable_uint8(nullable<uint8_t>()));
+    // Only present on the RGB endpoint.
+    force(ColorControl::Id,ColorControl::Attributes::StartUpColorTemperatureMireds::Id,esp_matter_nullable_uint16(nullable<uint16_t>()));
+}
 static esp_err_t identify(identification::callback_type_t,uint16_t,uint8_t,uint8_t,void*){return ESP_OK;}
 static void check_fallback(intptr_t){
     if(commissioned || chip::Server::GetInstance().GetFabricTable().FabricCount()!=0 || !fallback) return;
@@ -126,16 +140,16 @@ extern "C" void app_main(){
     if(!node) abort();
     endpoint::extended_color_light::config_t config;
     config.on_off.on_off=false;
-    config.on_off.lighting.start_up_on_off=uint8_t{0}; // default OFF after a power failure; configurable via Matter
+    config.on_off.lighting.start_up_on_off=nullptr; // null = previous state after a power failure
     config.level_control.current_level=64;
-    config.level_control.on_level=64;
-    config.level_control.lighting.start_up_current_level=64;
+    config.level_control.on_level=nullptr; // null = turn on at the last brightness
+    config.level_control.lighting.start_up_current_level=nullptr;
     config.color_control.color_mode=2;
     config.color_control.enhanced_color_mode=2;
     config.color_control.color_temperature.color_temperature_mireds=250;
     config.color_control.color_temperature.color_temp_physical_min_mireds=154;
     config.color_control.color_temperature.color_temp_physical_max_mireds=500;
-    config.color_control.color_temperature.startup_color_temperature_mireds=250;
+    config.color_control.color_temperature.startup_color_temperature_mireds=nullptr;
     endpoint_t *ep=endpoint::extended_color_light::create(node,&config,ENDPOINT_FLAG_NONE,nullptr);
     if(!ep) abort();
     light_ids[0]=endpoint::get_id(ep);
@@ -150,15 +164,16 @@ extern "C" void app_main(){
     for(int i=1;i<3;i++){
         endpoint::dimmable_light::config_t dim;
         dim.on_off.on_off=false;
-        dim.on_off.lighting.start_up_on_off=uint8_t{0};
+        dim.on_off.lighting.start_up_on_off=nullptr;
         dim.level_control.current_level=64;
-        dim.level_control.on_level=64;
-        dim.level_control.lighting.start_up_current_level=64;
+        dim.level_control.on_level=nullptr;
+        dim.level_control.lighting.start_up_current_level=nullptr;
         endpoint_t *dimmer=endpoint::dimmable_light::create(node,&dim,ENDPOINT_FLAG_NONE,nullptr);
         if(!dimmer) abort();
         light_ids[i]=endpoint::get_id(dimmer);
         if(auto *a=attribute::get(cluster::get(dimmer,LevelControl::Id),LevelControl::Attributes::CurrentLevel::Id)) attribute::set_deferred_persistence(a);
     }
+    for(auto id:light_ids) restore_previous_state_on_boot(id);
     ESP_ERROR_CHECK(esp_matter::start(event_cb));
     // Mirror persisted attributes to the hardware. On/off applied last.
     load_attribute(light_ids[0],ColorControl::Id,ColorControl::Attributes::CurrentHue::Id);

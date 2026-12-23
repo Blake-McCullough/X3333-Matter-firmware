@@ -44,11 +44,11 @@ Host-side RGB conversion and PWM mapping tests can be run with:
 g++ -std=c++17 -Wall -Wextra tests/color_test.cpp -o /tmp/color_test
 /tmp/color_test
 ```
-Version 0.1.0 compiled and the owner reported successful WLED OTA and Apple Home commissioning. Version 0.2.0 adds C and W endpoints without intentionally changing the original RGB endpoint or Matter identity. Native Matter OTA and the new endpoints require hardware verification.
+Version 0.1.0 compiled and the owner reported successful WLED OTA and Apple Home commissioning. Version 0.2.0 adds C and W endpoints without intentionally changing the original RGB endpoint or Matter identity. Version 0.2.1 restores each light's previous on/off state, brightness and color after a power cut, and turns lights on at their last brightness. Brightness and color are saved about 3 seconds after a change. Native Matter OTA, the new endpoints and power-cut restore require hardware verification.
 
 ## Upgrading an already commissioned Matter controller
 
-Use the `x3333-matter.ota` artifact from a successful v0.2.0 build with a compatible Matter OTA provider on a commissioned fabric. It has the same test VID/PID (0xFFF1/0x8000) and increments the software version number from 1 to 2. Do not send the raw application binary to a Matter OTA provider.
+Use the `x3333-matter.ota` artifact from a successful v0.2.1 build with a compatible Matter OTA provider on a commissioned fabric. It has the same test VID/PID (0xFFF1/0x8000) and increments the software version number to 3 (v0.1.0 was 1, v0.2.0 was 2). Do not send the raw application binary to a Matter OTA provider.
 
 Keep your existing Apple Home pairing when adding a second commissioning fabric. After the update, Apple Home may need to rediscover the additional endpoints; avoid factory resetting unless necessary and recovery is available. The second OTA app slot (previously WLED) may be overwritten by the new firmware. Do not count on WLED fallback.
 
